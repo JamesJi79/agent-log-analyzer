@@ -79,3 +79,60 @@ For the core Agent Analyzer workflow, the repeated published API-rate savings we
 - Curl install scripts are allowed only as reviewed fallback instructions, never silent defaults.
 - External retrieval tools must disclose API keys, data movement, indexing cost, and storage location.
 - Generated artifacts must not include unknown private tool names from logs.
+## Install & Risk Details
+
+### Default Pack
+
+| Tool | Install | Required binary | Risk notes | Rollback/Uninstall |
+| --- | --- | --- | --- | --- |
+| Agent Analyzer workflow | `npx --yes agent-analyzer@latest run` | Go binary bundled in npm | None — local-first, no data upload without confirmation | `rm -rf ~/.agent-analyzer` for local state |
+| Output-budgeted commands | Generated into `CLAUDE.md` via Agent Analyzer | None | Overly tight budgets may truncate valid output before errors | Remove or adjust `max_output_tokens` in skill definition |
+| Retrieval hygiene | Generated into `CLAUDE.md` via Agent Analyzer | None | May reduce accuracy on cross-file refactoring | Remove or relax file glob patterns |
+| Session hygiene and retry breaker | Generated into `CLAUDE.md` via Agent Analyzer | None | May slow rapid iteration on known-working commands | Remove the retry-breaker section |
+
+### Conditional Third-Party Reducers (Recommended)
+
+| Tool | Install | Required binary | Risk notes | Rollback/Uninstall |
+| --- | --- | --- | --- | --- |
+| Semble | `npm install -g semble` | Node.js 18+ | Local indexing creates `.semble/index` directory (~50MB for medium repos). First-run indexing takes 2-10s. No network calls after initial source download. | `npm uninstall -g semble && rm -rf ~/.semble` |
+| context-mode | `pip install context-mode` | Python 3.10+, `pip` | Intercepts tool output via shell hook. May interact with other pip CLI tools. Test with `context-mode --dry-run` first. | `pip uninstall context-mode` |
+| RTK | `curl -sSL https://rtk.sh/install.sh \| bash` | None (static binary ~8MB) | C-style binary, no deps. Curl-pipe-bash install — standard caveat applies. Recommend `--dry-run` first. | Remove the binary from PATH (`rm $(which rtk)`) |
+| grepai | `npm install -g grepai` | Node.js 18+ | Curates shell output by replacing `grep` with a smarter version. May miss edge patterns. Watch for false negatives on unusual log formats. | `npm uninstall -g grepai` |
+
+### Candidate Reducers (Research Only — NOT for automatic recommendation)
+
+| Tool | Install | Risk | Threshold to recommend |
+| --- | --- | --- | --- |
+| CodeGraph | `npm install -g @codegraph/cli` + MCP config | +54.3% cost on benchmark | Requires 3/3 runs showing net savings and quality pass before promotion |
+| Headroom MCP | Via MCP config in CLAUDE.md | -1.3% cost with regression risk | Requires consistent >5% savings across 5 runs |
+| Headroom proxy | `npm install -g headroom-proxy` | +49.7% cost | Requires proxy-specific benchmark without overhead |
+| Gathon | `pip install gathon` + MCP config | +80.8% cost | Requires fundamental architectural improvement before re-benchmark |
+
+### Measurement Only (Not Reducers)
+
+| Tool | Install | Notes |
+| --- | --- | --- |
+| ccusage | `npm install -g ccusage` | Tracks token usage independently. Do not claim as reducer. |
+| ccstatusline | `pip install ccstatusline` | Optional awareness, outside prompt path |
+| Claude Code Usage Monitor | Manual setup | Visibility only; not a reducer |
+
+## Recommendation Thresholds
+
+| Signal | Condition | Recommend |
+| --- | --- | --- |
+| Repeated file reads >5 files/session | Semble or grepai likely to help | Default pack may be insufficient alone |
+| Tool-output bloat >50K tokens/session | RTK or context-mode likely to help | Require user confirms not using interactive UI |
+| Context-growth spikes >100K tokens/session | context-mode recommended; others before | Must test with `--dry-run` first |
+| Single file read >10% of context | grepai + path filter | Require explicit path filter configuration |
+| Language server not installed | Official Claude Code plugin + lsp-binary | Skip third-party tools |
+| MCP tools from unknown sources | Count only; never auto-recommend | Blocklist private names from generated artifacts |
+
+## Explicit Reject List (Risky/Untrusted/Overbroad Tools)
+
+| Tool | Reason | Decision |
+| --- | --- | --- |
+| Full-shell proxy tools (wrapping all commands) | Can log or modify arbitrary shell commands | Do not recommend; optional informed opt-in only |
+| Beta/RC channel Claude Code installs | Breaking changes may invalidate savings | Do not track as stable recommendations |
+| Community MCP servers with no source code | Unknown data movement and security posture | Do not include in generated artifacts |
+| Tools requiring `sudo` or system-level modification | Elevated risk for automated recommendation | Flag as manual install only; never auto-include |
+| AI `code review` tools with automatic PR posting | May expose proprietary code to third-party APIs | Do not include; recommend only with explicit data-handling policy review |
